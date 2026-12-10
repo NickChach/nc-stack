@@ -17,6 +17,16 @@ Write React code that makes the structure, responsibilities, and dependencies of
   match this skill.
 - When refactoring, preserve content, behavior, accessibility, and responsive layouts unless the user requests a change.
 
+## Structure Next.js projects
+
+- Treat the App Router's `app/` directory as the routing boundary. Reserve its subdirectories for route segments and routing conventions.
+  Use route files to compose pages and layouts.
+- Keep reusable UI in a `components/` directory alongside `app/`. Give each component its own subdirectory with its `.tsx` file and matching
+  `.module.css` side by side. For example: a search-preview component lives inside a `components/search-preview` subdirectory. Inside
+  `components/search-preview` there are two files: `SearchPreview.tsx` and `search-preview.module.css`. Use kebab-case for the filenames of
+  CSS modules and PascalCase for the filenames of React components.
+- Keep shared types, data, and logic outside `app/`. Group them by responsibility and name each module or directory for what it owns.
+
 ## Compose meaningful components
 
 - Make pages and routes read like an outline of the interface. Give major sections named components that own their markup and
