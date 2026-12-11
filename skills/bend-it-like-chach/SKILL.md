@@ -64,6 +64,7 @@ Write React code that makes the structure, responsibilities, and dependencies of
 - Preserve the project's existing styling approach when it has already chosen one.
 - Prefer one globally applied primary font for most text. Apply secondary fonts only where needed, such as logos, branding, or headings
   intended to stand out.
+- When writing CSS, avoid using `px` as unit of measurement. The standard should be `rem`. Feel free to also use `em`, `vw`, `vh` or percentages when see fit.
 - In Next.js, load Google Fonts with `next/font/google` rather than committing their font files; they are fetched at build time and
   self-hosted.
 
