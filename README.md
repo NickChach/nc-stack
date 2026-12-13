@@ -4,15 +4,16 @@ My agent skills.
 
 ## Skills
 
-| Skill                |                                                                               What it does                                                                               |
-| -------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------: |
-| `bend-it-like-chach` | Write and refactor React and Next.js interfaces using my preferred style of component composition, explicit types, data-driven rendering, scoped CSS, and semantic HTML. |
-| `passagepin-rag`     |                  Answer questions about a user-selected PDF library using PassagePin. Requirements: PassagePin CLI, Linux x86-64 & glibc 2.38 or newer.                  |
-| `code-review-time`   |                                                        Review code, architecture or tests before making changes.                                                         |
+| Skill                |                                                                                                What it does                                                                                                 |
+| -------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: |
+| `bend-it-like-chach` |                  Write and refactor React and Next.js interfaces using my preferred style of component composition, explicit types, data-driven rendering, scoped CSS, and semantic HTML.                   |
+| `passagepin-rag`     |                                   Answer questions about a user-selected PDF library using PassagePin. Requirements: PassagePin CLI, Linux x86-64 & glibc 2.38 or newer.                                    |
+| `code-review-time`   |                                                                          Review code, architecture or tests before making changes.                                                                          |
+| `metalmark`          | Analyse the impact of TypeScript changes, trace dependencies, identify affected tests, simulate refactors in memory and review Git changes. Requirements: Metalmark CLI, Linux & Node.js v26.15.0 or newer. |
 
 ## PassagePin RAG setup
 
-The `passagepin-rag` skill needs PassagePin’s `pdfsearch` executable. Download the Linux x86-64 AppImage from
+The `passagepin-rag` skill needs PassagePin's `pdfsearch` executable. Download the Linux x86-64 AppImage from
 [PassagePin releases](https://github.com/NickChach/passagepin/releases). The current release requires glibc 2.38 or newer.
 
 In a terminal, go to the directory containing the downloaded AppImage and run the following commands. Replace the filename if you downloaded
@@ -34,3 +35,23 @@ Search ~/Documents/mehrling-books
 
 Keep the extracted executable accessible to the agent. The model and runtime are bundled; the executable needs a writable user cache on
 first use.
+
+## Metalmark setup
+
+The `metalmark` skill uses the [Metalmark CLI](https://github.com/NickChach/metalmark). The
+[npm preview](https://www.npmjs.com/package/metalmark) requires Linux, Node.js `>=26.15.0 <27` and npm optional dependencies enabled.
+
+The skill looks for Metalmark in the project's `node_modules/.bin` first, then on your `PATH`. If neither is available, the agent can run
+the preview with `npx`, subject to your package installation policy. You can check the preview from your TypeScript project directory.
+
+```sh
+npx metalmark@preview -help
+```
+
+The agent can use Metalmark proactively. You can also ask it to investigate a specific change. For example:
+
+```text
+/metalmark
+What would break if getUser in src/user.ts returned User | undefined?
+Simulate the change in memory and show me which callers and tests are affected.
+```
