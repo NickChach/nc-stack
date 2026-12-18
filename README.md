@@ -9,7 +9,7 @@ My agent skills.
 | `bend-it-like-chach` |                  Write and refactor React and Next.js interfaces using my preferred style of component composition, explicit types, data-driven rendering, scoped CSS, and semantic HTML.                   |
 | `passagepin-rag`     |                                   Answer questions about a user-selected PDF library using PassagePin. Requirements: PassagePin CLI, Linux x86-64 & glibc 2.38 or newer.                                    |
 | `code-review-time`   |                                                                          Review code, architecture or tests before making changes.                                                                          |
-| `metalmark`          | Analyse the impact of TypeScript changes, trace dependencies, identify affected tests, simulate refactors in memory and review Git changes. Requirements: Metalmark CLI, Linux & Node.js v26.15.0 or newer. |
+| `metalmark`          | Analyse the impact of TypeScript changes, trace dependencies, identify affected tests, simulate refactors in memory and review Git changes. Requirements: Metalmark CLI, Linux & Node.js v26.15.1 or newer. |
 
 ## PassagePin RAG setup
 
@@ -39,7 +39,7 @@ first use.
 ## Metalmark setup
 
 The `metalmark` skill uses the [Metalmark CLI](https://github.com/NickChach/metalmark). The
-[npm preview](https://www.npmjs.com/package/metalmark) requires Linux, Node.js `>=26.15.0 <27` and npm optional dependencies enabled.
+[npm preview](https://www.npmjs.com/package/metalmark) requires Linux, Node.js `>=26.15.1 <27` and npm optional dependencies enabled.
 
 The skill looks for Metalmark in the project's `node_modules/.bin` first, then on your `PATH`. If neither is available, the agent can run
 the preview with `npx`, subject to your package installation policy. You can check the preview from your TypeScript project directory.

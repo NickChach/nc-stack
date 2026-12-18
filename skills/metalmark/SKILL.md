@@ -68,7 +68,7 @@ Prefer an existing project-local installation to maintain consistency with the p
 The current public preview requires:
 
 - Linux.
-- Node.js `>=26.15.0 <27`.
+- Node.js `>=26.15.1 <27`.
 - npm optional dependencies enabled.
 
 Verify compatibility before installing or downloading Metalmark.
