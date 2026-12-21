@@ -1,32 +1,21 @@
 ---
 name: metalmark
 description:
-    Proactively use Metalmark to analyse TypeScript change impact, trace dependencies, identify affected tests, simulate refactoring
-    operations in memory and review Git changes.
+    Proactively use Metalmark to trace TypeScript dependencies, assess change impact, prioritise test files for symbols or Git changes,
+    simulate refactors in memory and review patches. Use for Vue projects with a configured TypeScript content mapper.
 ---
 
 # Metalmark
 
+This skill targets **Metalmark v0.5.5**. The CLI uses the TypeScript compiler to produce local JSON reports.
+
 Metalmark is a local, compiler-backed analysis tool for TypeScript projects. It provides structured JSON reports describing dependencies and
 the consequences of proposed code changes.
 
-Use it to inform implementation decisions, reduce unnecessary source exploration and verify assumptions before editing code.
-
-## Autonomous invocation
-
-Use Metalmark proactively whenever dependency analysis or an in-memory experiment could materially improve the correctness of a task.
-
-Determine whether to invoke Metalmark based on the nature of the requested work, its potential impact and the uncertainty surrounding the
-affected code.
-
-Prefer analysing consequential changes before implementation. Avoid unnecessary invocations for trivial or isolated changes.
-
-Permission to analyse code does not grant permission to modify it. Respect the user's existing execution, installation and modification
-permissions.
+Use Metalmark to inform implementation decisions, reduce unnecessary source exploration and verify assumptions before editing code.
+Permission to analyse code does not grant permission to modify it.
 
 ## When to use Metalmark
-
-Use Metalmark when:
 
 - Changing a function's signature, parameters or return type.
 - Modifying shared interfaces, types or properties.
@@ -41,91 +30,24 @@ Skip analysis for trivial changes whose effects are already clear, such as spell
 
 ## Installation and availability
 
-Before running Metalmark, determine whether it is already available.
-
-Check for a project-local installation.
+Prefer the project-local executable, then an executable on `PATH`. Check both before considering a download.
 
 ```sh
 test -x ./node_modules/.bin/metalmark
-```
-
-Check for an executable available on the system PATH.
-
-```sh
 command -v metalmark
 ```
 
-Select the first available invocation in this order:
-
-1. Project-local installation.
-2. Global installation.
-3. Temporary execution through `npx metalmark@preview`.
-
-Prefer an existing project-local installation to maintain consistency with the project's chosen version.
-
-### Requirements
-
-The current public preview requires:
-
-- Linux.
-- Node.js `>=26.15.1 <27`.
-- npm optional dependencies enabled.
-
-Verify compatibility before installing or downloading Metalmark.
+Metalmark v0.5.5 requires Linux, Node.js `>=26.15.1 <27` and npm optional dependencies for the native TypeScript compiler. Git comparisons
+also require Git and a repository with at least one commit.
 
 ```sh
 node --version
 node -p "process.platform"
 ```
 
-### If Metalmark is unavailable
-
-Use `npx metalmark@preview` as the default fallback.
-
-Follow the user's and repository's package installation policies. Obtain approval where required before downloading or installing packages,
-including temporary installations through npx.
-
-Package information:
-
-- Package: `metalmark`
-- GitHub: https://github.com/NickChach/metalmark
-- npm: https://www.npmjs.com/package/metalmark
-- Release channel: `preview`
-
-Verify availability through npx.
-
-```sh
-npx metalmark@preview -help
-```
-
-This allows Metalmark to run without adding a dependency to the project or modifying its package manifest and lockfile.
-
-If the native TypeScript compiler cannot be resolved because optional dependencies were omitted, retry with optional dependencies enabled,
-subject to the same installation permissions.
-
-```sh
-npx --include=optional metalmark@preview -help
-```
-
-### Persistent installation
-
-Only install Metalmark persistently when explicitly requested.
-
-For a project-local development dependency:
-
-```sh
-npm install --save-dev metalmark@preview
-```
-
-For a global installation:
-
-```sh
-npm install --global metalmark@preview
-```
-
-### Command invocation
-
-Throughout this skill, replace `metalmark` with the appropriate invocation for the selected installation method.
+If neither executable is available, follow the user's and repository's installation policies. Obtain any required approval before
+downloading [metalmark on npm](https://www.npmjs.com/package/metalmark) ([GitHub](https://github.com/NickChach/metalmark)), including
+temporary execution through npx. Only install persistently when explicitly requested.
 
 | Installation  | Invocation                      |
 | ------------- | ------------------------------- |
@@ -133,21 +55,22 @@ Throughout this skill, replace `metalmark` with the appropriate invocation for t
 | Global        | `metalmark`                     |
 | Temporary     | `npx metalmark@preview`         |
 
-Verify the selected executable before beginning analysis.
+The `preview` tag can move. Use `npx metalmark@0.5.5` when the exact release is required. If optional dependencies were omitted, retry with
+`npx --include=optional metalmark@0.5.5 -help` subject to the same permissions.
+
+For an explicitly requested installation of this release, use `npm install --save-dev metalmark@0.5.5` locally or
+`npm install --global metalmark@0.5.5` globally.
+
+Substitute the selected invocation for `metalmark` below. Check its help because preview releases can differ.
 
 ```sh
 metalmark -help
-```
-
-CLI options and JSON reports may change between preview releases. Consult the installed version's command help when necessary.
-
-```sh
 metalmark -impact -help
+metalmark -tests -help
 metalmark -experiment -help
 ```
 
-If Metalmark cannot be installed or executed, explain the limitation and continue the task using available compiler and source inspection
-tools.
+If Metalmark cannot run, explain the limitation and continue with available compiler and source inspection tools.
 
 ## Getting started
 
@@ -163,12 +86,34 @@ Commands default to `./tsconfig.json`. Select another configuration with `-proje
 metalmark -inspect -project ./packages/api/tsconfig.json
 ```
 
-Check `sourceFiles`, `projectReferences`, and `diagnostics` to establish the analysis scope.
+Check `configFiles`, `rootFiles`, `sourceFiles`, `projectReferences` and `diagnostics`. For a `SOLUTION_CONFIG` warning, analyse the
+relevant referenced projects individually. For test selection, choose a config that loads both application and test sources.
 
-For solution-only configurations, analyse the relevant referenced projects individually. Include test-specific configurations when
-investigating tests.
+Paths and symbol IDs are relative to the selected config directory. Repeat `-project` on each related command and rediscover IDs with
+`-symbols` whenever you switch configs.
 
-Use the same project configuration throughout a related series of queries. Symbol IDs and source paths are relative to that configuration.
+### Projects with content mappers
+
+Start with `-inspect` without enabling external code. A file can appear in `sourceFiles` even when TypeScript skipped its contents. For
+registered mappers, check each `contentMappers` entry for `package`, optional `version`, `status` (`disabled`, `active` or `failed`),
+`mappedSourceCount`, `mappedFiles` and `incompleteFiles`. Review diagnostics even for successfully mapped files.
+
+Only use `-run-external-code` when execution is authorised and you trust the project and its installed mappers. The flag lets TypeScript
+launch programs with your user permissions. Neither Git snapshots nor in-memory experiments sandbox those programs. Metalmark does not
+install mappers. For example, a Vue project may already register `@vue/content-mapper` in its tsconfig.
+
+```sh
+# Only for a trusted project and mapper
+metalmark -inspect -project ./tsconfig.app.json -run-external-code
+metalmark -graph -project ./tsconfig.app.json -run-external-code
+```
+
+Repeat the flag on each authorised command that needs mapped sources. Otherwise report the coverage gap and inspect those files directly.
+The visualiser takes this option only at startup.
+
+Use original document paths and one-based UTF-16 locations. An active mapper can still omit generated helpers, inferred types and
+relationships without precise source mappings. A mapped callee alone cannot establish a call. Inspect Vue templates manually because v0.5.5
+does not model Vue-specific template relationships.
 
 ## Analyse before editing
 
@@ -195,9 +140,11 @@ An example symbol ID:
 function:src/user.ts#getUser
 ```
 
-Do not construct symbol IDs manually. Method names, encoded characters, overloads and compiler-selected paths can affect their identity.
+Copy IDs exactly. Encoded paths, overloads and scopes affect identity. Separate scopes in a mapped document can produce
+`function:Card.vue#measure` and `function:Card.vue#measure#2`. Confirm the declaration location before choosing one.
 
-Use `inferredType` and `parameterSignatures` to understand existing contracts before proposing changes.
+Use `inferredType` and `parameterSignatures` to understand existing contracts. A parameter type can be `null` if unresolved or if printing
+it would expose generated names.
 
 ### 2. Establish the impact
 
@@ -220,8 +167,6 @@ For large dependency trees, obtain a compact inventory first.
 ```sh
 metalmark -impact -symbol "$symbol" -no-paths
 ```
-
-Inspect the following fields:
 
 - `dependents` identifies potentially affected declarations and files.
 - `distance` gives the minimum number of dependency hops.
@@ -251,8 +196,6 @@ metalmark -impact -symbol "$symbol" -edge-kind TESTS -edge-kind CALLS
 metalmark -impact -symbol 'package:react' -edge-kind IMPORTS -max-depth 1
 ```
 
-Available relationship kinds:
-
 | Edge kind         | Relationship                                               |
 | ----------------- | ---------------------------------------------------------- |
 | `CALLS`           | Function calls, methods, constructors and tagged templates |
@@ -278,6 +221,44 @@ metalmark -impact \
   -symbol 'function:src/user.ts#updateUser' \
   -per-target
 ```
+
+## Prioritise tests
+
+Use `-tests` to decide which test files to run first. Use `-impact -symbol "$symbol" -edge-kind TESTS` for direct test calls to a symbol.
+The example assumes `test/tsconfig.json` includes the application and its tests.
+
+```sh
+# Before editing, copy the ID from the test project's symbol report
+metalmark -symbols -project test/tsconfig.json
+metalmark -tests -project test/tsconfig.json -symbol 'function:../src/user.ts#getUser'
+
+# After editing, compare HEAD with WORKTREE by default
+metalmark -tests -project test/tsconfig.json
+
+# Staged changes only
+metalmark -tests -project test/tsconfig.json -base HEAD -head INDEX
+```
+
+Repeat `-symbol` for multiple targets without Git. Do not mix symbols with Git options. For a review, use the same `-base` and `-head` or
+`-patch` as the `-diff` comparison below.
+
+- Confirm `targetIds` and check `warnings`. Symbol queries can include a `diagnostics` array. Git queries report `diagnostics.baseline` and
+  `diagnostics.head`.
+- Read `tests` in order of minimum `distance`, then config-relative `file`. Each entry in `reasons` explains one reachable target with a
+  shortest `path` starting at a `TESTS` edge. Follow its evidence through any helpers.
+- In Git mode, each reason's `snapshot` identifies the shorter path, favouring `head` on ties. A `baseline` path may refer to a deleted
+  test. Check that the file still exists before running it.
+
+Metalmark recognises imported Vitest, `node:test` and Playwright (`@playwright/test`) registrations with inline callbacks. It follows inline
+callbacks passed to calls and constructors inside tests. Vitest supports parameterised tests and suites with `.each` and `.for`, including
+tagged tables, and the modifiers `.concurrent`, `.sequential` and `.fails`. Each table call site contributes one location regardless of row
+count.
+
+An import alone cannot qualify a file. Metalmark excludes `.skip` registrations and recognises inline `{ skip: true }` in Vitest and Node.
+Dynamic skip conditions can remain eligible. Global registrations, hooks and named test callbacks can be missed.
+
+The report is `advisory`. Metalmark does not execute tests. Run the relevant tests with the project's runner and include other tests when
+coverage is uncertain. An empty ranking cannot justify skipping tests.
 
 ## Simulate changes in memory
 
@@ -349,8 +330,8 @@ Use isolated mode to discover consumers that would break. Use coordinated mode t
 Function transformations have declaration-specific restrictions. Return-type changes require a top-level TypeScript function with a single
 signature. Moves require a supported exported function and an existing destination module.
 
-If an experiment is unsupported, continue with impact analysis and source inspection. Do not treat a rejected experiment as a successful
-validation.
+Experiments cannot directly edit mapped files. Even an edit to native TypeScript can be rejected when a required mapping is disabled or
+fails. If an experiment is rejected, report the limitation and use impact analysis and source inspection.
 
 ## Interpret experiment results
 
@@ -370,17 +351,8 @@ Examine every relevant field before implementing the change.
 
 An experiment can exit successfully while reporting new compiler errors.
 
-For each introduced diagnostic:
-
-1. Inspect the reported source location.
-2. Determine why the proposed contract is incompatible.
-3. Identify the smallest appropriate correction.
-4. Reconsider the proposed transformation if its consequences exceed the intended scope.
-
-When several implementation approaches are viable, compare their experiments before choosing one. Consider the introduced diagnostics,
-affected consumers, dependency changes, and intended behaviour.
-
-Experiments operate in memory. They do not apply changes to source files.
+Inspect introduced diagnostics at the edited locations and resolved diagnostics at the baseline locations. Compare the affected consumers
+and graph changes before choosing a transformation. Experiments leave source files unchanged.
 
 ## Explore dependencies
 
@@ -429,15 +401,8 @@ Inspect the participating declarations and relationship kinds before recommendin
 
 ## Implement and verify
 
-When the user has requested implementation:
-
-1. Apply the intended change.
-2. Update consumers whose contracts or behaviour require adjustment.
-3. Compare the actual changes with the predicted impact.
-4. Investigate unexpected dependencies or diagnostics.
-5. Run the project's typecheck and relevant tests.
-
-Use Metalmark's Git comparison to inspect the resulting changes.
+When implementation is requested, edit the intended declaration and the consumers that need changes. Compare the result with the predicted
+impact using `-diff`. Use `-tests` to prioritise validation, then run the project's typecheck and tests.
 
 ```sh
 # All working tree changes
@@ -456,20 +421,18 @@ metalmark -diff -base main -head candidate
 metalmark -diff -base HEAD -patch ./proposal.patch
 ```
 
-Review:
+For each added, modified or deleted declaration in `changes`, review its `dependents`, `edges` and `cycles`. Compare each dependent's
+`baseline` and `head` paths where present. Check `diagnostics.baseline` and `diagnostics.head` before drawing conclusions.
 
-- `changes` for added, modified, and deleted declarations.
-- `dependents` for affected consumers across both snapshots.
-- `edges` for relevant dependency relationships.
-- `cycles` for circular dependencies involving changed declarations.
-- `diagnostics.baseline` and `diagnostics.head` for compiler problems.
+A rename or move can appear as a deletion and an addition. A redirected import can mark an unchanged caller as modified because its resolved
+dependency changed.
 
-A rename or move can appear as a deletion and an addition.
+The default comparison is `HEAD` to `WORKTREE`, including staged, unstaged and non-ignored untracked source changes. Account for
+pre-existing edits. Choose the review base explicitly for pull requests because Metalmark compares endpoints directly. Both snapshots use
+locally installed dependencies.
 
-`WORKTREE` includes staged, unstaged and non-ignored untracked source changes. Account for pre-existing user changes when attributing
-results.
-
-For pull request reviews, select the appropriate comparison base. Metalmark compares the specified revision endpoints directly.
+With `-run-external-code`, both snapshots must match the local project's mapper registrations, including inherited options. Metalmark
+rejects path-based registrations and snapshots supplying their own `node_modules` files.
 
 When Git comparison is unavailable, continue with symbol analysis, source inspection, typechecking and relevant tests.
 
@@ -504,14 +467,12 @@ Keep analysis proportional to the task.
 
 Communicate the findings that affect the user's decision or the implementation.
 
-When relevant, include:
-
 - The declaration being changed.
 - Direct and significant transitive dependents.
 - Source locations explaining important relationships.
 - Compiler errors predicted by experiments.
 - Consumers requiring modification.
-- Tests selected and validation results.
+- Tests recommended, tests actually run and their results.
 - Remaining uncertainty or gaps in analysis.
 
 Distinguish predicted consequences from observed compiler errors and verified runtime behaviour.

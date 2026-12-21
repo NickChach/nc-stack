@@ -4,12 +4,12 @@ My agent skills.
 
 ## Skills
 
-| Skill                |                                                                                                What it does                                                                                                 |
-| -------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: |
-| `bend-it-like-chach` |                  Write and refactor React and Next.js interfaces using my preferred style of component composition, explicit types, data-driven rendering, scoped CSS, and semantic HTML.                   |
-| `passagepin-rag`     |                                   Answer questions about a user-selected PDF library using PassagePin. Requirements: PassagePin CLI, Linux x86-64 & glibc 2.38 or newer.                                    |
-| `code-review-time`   |                                                                          Review code, architecture or tests before making changes.                                                                          |
-| `metalmark`          | Analyse the impact of TypeScript changes, trace dependencies, identify affected tests, simulate refactors in memory and review Git changes. Requirements: Metalmark CLI, Linux & Node.js v26.15.1 or newer. |
+| Skill                | What it does                                                                                                                                                                                                  |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bend-it-like-chach` | Write and refactor React and Next.js interfaces using my preferred style of component composition, explicit types, data-driven rendering, scoped CSS, and semantic HTML.                                      |
+| `passagepin-rag`     | Answer questions about a user-selected PDF library using PassagePin. _Requirements: PassagePin CLI, Linux x86-64 & glibc 2.38 or newer._                                                                      |
+| `code-review-time`   | Review code, architecture or tests before making changes.                                                                                                                                                     |
+| `metalmark`          | Analyse the impact of TypeScript changes, trace dependencies, identify affected tests, simulate refactors in memory and review Git changes. _Requirements: Metalmark CLI, Linux & Node.js v26.15.1 or newer._ |
 
 ## PassagePin RAG setup
 
