@@ -2,15 +2,12 @@
 name: metalmark
 description:
     Proactively use Metalmark to trace TypeScript dependencies, assess change impact, prioritise test files for symbols or Git changes,
-    simulate refactors in memory and review patches. Use for Vue projects with a configured TypeScript content mapper.
+    simulate refactors in memory and review patches. Trace Vue 3 template dependencies in projects configured with @vue/content-mapper.
 ---
 
 # Metalmark
 
-This skill targets **Metalmark v0.5.5**. The CLI uses the TypeScript compiler to produce local JSON reports.
-
-Metalmark is a local, compiler-backed analysis tool for TypeScript projects. It provides structured JSON reports describing dependencies and
-the consequences of proposed code changes.
+This skill targets **Metalmark v0.6.0**. The CLI uses the TypeScript compiler to produce local JSON reports.
 
 Use Metalmark to inform implementation decisions, reduce unnecessary source exploration and verify assumptions before editing code.
 Permission to analyse code does not grant permission to modify it.
@@ -37,7 +34,7 @@ test -x ./node_modules/.bin/metalmark
 command -v metalmark
 ```
 
-Metalmark v0.5.5 requires Linux, Node.js `>=26.15.1 <27` and npm optional dependencies for the native TypeScript compiler. Git comparisons
+Metalmark v0.6.0 requires Linux, Node.js `>=26.15.1 <27` and npm optional dependencies for the native TypeScript compiler. Git comparisons
 also require Git and a repository with at least one commit.
 
 ```sh
@@ -55,11 +52,11 @@ temporary execution through npx. Only install persistently when explicitly reque
 | Global        | `metalmark`                     |
 | Temporary     | `npx metalmark@preview`         |
 
-The `preview` tag can move. Use `npx metalmark@0.5.5` when the exact release is required. If optional dependencies were omitted, retry with
-`npx --include=optional metalmark@0.5.5 -help` subject to the same permissions.
+The `preview` tag can move. Use `npx metalmark@0.6.0` when the exact release is required. If optional dependencies were omitted, retry with
+`npx --include=optional metalmark@0.6.0 -help` subject to the same permissions.
 
-For an explicitly requested installation of this release, use `npm install --save-dev metalmark@0.5.5` locally or
-`npm install --global metalmark@0.5.5` globally.
+For an explicitly requested installation of this release, use `npm install --save-dev metalmark@0.6.0` locally or
+`npm install --global metalmark@0.6.0` globally.
 
 Substitute the selected invocation for `metalmark` below. Check its help because preview releases can differ.
 
@@ -109,11 +106,37 @@ metalmark -graph -project ./tsconfig.app.json -run-external-code
 ```
 
 Repeat the flag on each authorised command that needs mapped sources. Otherwise report the coverage gap and inspect those files directly.
-The visualiser takes this option only at startup.
 
-Use original document paths and one-based UTF-16 locations. An active mapper can still omit generated helpers, inferred types and
-relationships without precise source mappings. A mapped callee alone cannot establish a call. Inspect Vue templates manually because v0.5.5
-does not model Vue-specific template relationships.
+Check that the expected sources appear in `mappedFiles`. A type error can coexist with a successful transform. If startup fails, check
+`incompleteFiles` for affected sources. Follow `MISSING_SOURCE_MAPPING` to copied code that may have missing dependencies. Use original
+document paths and one-based UTF-16 locations. Metalmark can omit inferred types that rely on generated code. A mapped callee alone
+cannot establish a call.
+
+### Trace Vue 3 template dependencies
+
+When the task depends on Vue 3 template analysis, check whether `@vue/content-mapper` is installed and registered in the selected
+TypeScript configuration. If either step is missing, explain which template dependencies the mapper can trace and ask for approval
+only for the missing steps. If it is installed but unregistered, ask only to configure it.
+
+Obtain authorisation before installing packages or changing project configuration. Treat permission to run external code
+(`-run-external-code`) separately. If the user declines, continue with the available analysis and report any coverage gaps.
+
+For Vue 3 TypeScript components, the same opt-in also loads the registered `@vue/content-mapper` parser into Metalmark's process.
+Use the component's file ID from `-graph` to find its parents. Template relationships belong to the component file, even when a
+handler is defined in an external script.
+
+```sh
+# Which components directly render Card.vue? Substitute its exact graph ID.
+metalmark -impact -project ./tsconfig.app.json -run-external-code \
+  -symbol 'file:src/Card.vue' -edge-kind RENDERS -max-depth 1
+```
+
+- An import alone creates no `RENDERS` edge. Check the opening tag at the reported location.
+- For handler changes, include both `REFERENCES` for `@click="save"` and `CALLS` for `@click="save()"`.
+- For prop or binding changes, start with unrestricted impact. A path from a parent component to an imported props type can cross
+  `RENDERS`, `READS` and `TYPE_DEPENDS_ON` through typed `defineProps`. Check `WRITES` for supported `v-model` bindings.
+- Review diagnostics alongside graph, impact and test results. Inspect unresolved `:is` choices (`VUE_DYNAMIC_COMPONENT`) and external
+  templates (`VUE_UNSUPPORTED_TEMPLATE` at `src`) manually. Keep resolved dependencies and flag any remaining coverage gaps.
 
 ## Analyse before editing
 
@@ -204,14 +227,14 @@ metalmark -impact -symbol 'package:react' -edge-kind IMPORTS -max-depth 1
 | `TYPE_DEPENDS_ON` | Explicit and inferred type dependencies                    |
 | `READS`           | Variable and property reads                                |
 | `WRITES`          | Variable and property writes                               |
-| `RENDERS`         | JSX and TSX component usage                                |
+| `RENDERS`         | JSX, TSX and statically resolved Vue template components   |
 | `EXTENDS`         | Class and interface inheritance                            |
 | `IMPLEMENTS`      | Interface implementations                                  |
 | `TESTS`           | Recognised test invocations                                |
 | `IPC`             | Electron communication and bridge dependencies             |
 
 Use unrestricted impact analysis when assessing the overall consequences of a change. Restricting traversal to `CALLS` can hide callbacks,
-type dependencies, JSX consumers and other relationships.
+type dependencies, component consumers and other relationships.
 
 For multiple targets, repeat `-symbol`. Add `-per-target` when each target's impact needs to remain distinguishable.
 
@@ -255,6 +278,7 @@ tagged tables, and the modifiers `.concurrent`, `.sequential` and `.fails`. Each
 count.
 
 An import alone cannot qualify a file. Metalmark excludes `.skip` registrations and recognises inline `{ skip: true }` in Vitest and Node.
+For `node:test`, it recognises suite aliases and excludes skipped suites and subtests, including nonempty string skip reasons.
 Dynamic skip conditions can remain eligible. Global registrations, hooks and named test callbacks can be missed.
 
 The report is `advisory`. Metalmark does not execute tests. Run the relevant tests with the project's runner and include other tests when
@@ -432,7 +456,8 @@ pre-existing edits. Choose the review base explicitly for pull requests because 
 locally installed dependencies.
 
 With `-run-external-code`, both snapshots must match the local project's mapper registrations, including inherited options. Metalmark
-rejects path-based registrations and snapshots supplying their own `node_modules` files.
+rejects path-based registrations and snapshots supplying their own `node_modules` files. With execution disabled, check the head
+diagnostics for `MAPPER_CONFIGURATION_CHANGED` before interpreting differences in coverage.
 
 When Git comparison is unavailable, continue with symbol analysis, source inspection, typechecking and relevant tests.
 
