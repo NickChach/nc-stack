@@ -2,12 +2,13 @@
 name: metalmark
 description:
     Proactively use Metalmark to trace TypeScript dependencies, assess change impact, prioritise test files for symbols or Git changes,
-    simulate refactors in memory and review patches. Trace Vue 3 template dependencies in projects configured with @vue/content-mapper.
+    investigate unresolved imports and calls, compare Git snapshots, simulate refactors in memory and review patches.
+    Trace Vue 3 template dependencies in projects configured with @vue/content-mapper.
 ---
 
 # Metalmark
 
-This skill targets **Metalmark v0.6.0**. The CLI uses the TypeScript compiler to produce local JSON reports.
+This skill targets **Metalmark v0.6.1**. The CLI uses the TypeScript compiler to produce local JSON reports.
 
 Use Metalmark to inform implementation decisions, reduce unnecessary source exploration and verify assumptions before editing code.
 Permission to analyse code does not grant permission to modify it.
@@ -34,7 +35,7 @@ test -x ./node_modules/.bin/metalmark
 command -v metalmark
 ```
 
-Metalmark v0.6.0 requires Linux, Node.js `>=26.15.1 <27` and npm optional dependencies for the native TypeScript compiler. Git comparisons
+Metalmark v0.6.1 requires Linux, Node.js `>=26.15.1 <27` and npm optional dependencies for the native TypeScript compiler. Git comparisons
 also require Git and a repository with at least one commit.
 
 ```sh
@@ -52,16 +53,17 @@ temporary execution through npx. Only install persistently when explicitly reque
 | Global        | `metalmark`                     |
 | Temporary     | `npx metalmark@preview`         |
 
-The `preview` tag can move. Use `npx metalmark@0.6.0` when the exact release is required. If optional dependencies were omitted, retry with
-`npx --include=optional metalmark@0.6.0 -help` subject to the same permissions.
+The `preview` tag can move. Use `npx metalmark@0.6.1` when the exact release is required. If optional dependencies were omitted, retry with
+`npx --include=optional metalmark@0.6.1 -help` subject to the same permissions.
 
-For an explicitly requested installation of this release, use `npm install --save-dev metalmark@0.6.0` locally or
-`npm install --global metalmark@0.6.0` globally.
+For an explicitly requested installation of this release, use `npm install --save-dev metalmark@0.6.1` locally or
+`npm install --global metalmark@0.6.1` globally.
 
 Substitute the selected invocation for `metalmark` below. Check its help because preview releases can differ.
 
 ```sh
 metalmark -help
+metalmark -graph -help
 metalmark -impact -help
 metalmark -tests -help
 metalmark -experiment -help
@@ -378,6 +380,16 @@ An experiment can exit successfully while reporting new compiler errors.
 Inspect introduced diagnostics at the edited locations and resolved diagnostics at the baseline locations. Compare the affected consumers
 and graph changes before choosing a transformation. Experiments leave source files unchanged.
 
+Use `-include-graph` when you need to inspect the edited project's signatures, inferred types or dependency evidence.
+Compare the returned `graph` with a baseline from `-graph` even if `graphDelta` is empty.
+
+```sh
+metalmark -graph -include-unresolved
+metalmark -experiment -symbol "$symbol" -parameters 'id: string, active: boolean' -include-graph -include-unresolved
+```
+
+In experiments, `-include-unresolved` requires `-include-graph` and adds `graph.unresolved`. Omit both flags for a compact report.
+
 ## Explore dependencies
 
 Use the complete graph when investigating outgoing dependencies, module boundaries or relationships that impact traversal alone cannot
@@ -404,18 +416,55 @@ metalmark -graph | jq --arg id "$symbol" '
 Use the `nodes` array to discover IDs for files, packages, IPC channels, bridges and other graph nodes that do not appear in the symbols
 report.
 
-For invocation-level evidence:
+### Investigate unresolved dependencies
+
+When an expected relationship is missing, request the additional evidence and check diagnostics alongside it.
+
+```sh
+metalmark -graph -include-unresolved
+```
+
+Follow each relevant `unresolved` entry to its one-based source location. Columns count UTF-16 code units.
+Use `from` when present to identify the enclosing declaration. For `IMPORTS`, check `importKind` and any literal `specifier`.
+
+- `computed-specifier` gives no destination. Trace the expression passed to dynamic import or a recognised CommonJS loader.
+- `relative-path` can leave an `IMPORTS` edge pointing to an unverified path. Check for a missing file or bundler asset.
+- `unresolved-module` means module lookup found no target. Check the selected config and installed dependencies.
+- `unknown-package` means external resolution yielded no usable package identity.
+
+Missing inline type imports such as `import("pkg").T` can appear as `type-only` without a file import edge.
+For chained calls, distinguish sites by their exclusive `endLine` and `endColumn`. An empty array cannot rule out runtime dependencies.
+
+For invocation-level evidence alone, use the calls report.
 
 ```sh
 metalmark -calls -include-unresolved
 ```
 
-Inspect `unresolvedCalls` when expected callers are absent.
+The calls report's `unresolvedCalls` and the graph's unresolved `CALLS` records share these reasons.
 
 - `unsupported-scope` identifies invocation sites outside the resolver's supported scopes.
 - `no-local-target` identifies invocations without a resolved local target, including external and dynamic calls.
 
-For circular dependencies:
+### Compare Git snapshots
+
+Use two graphs for import-only edits or files without declarations. A change from `"./user"` to `"./user.js"` can leave
+`-diff` with an empty `changes` array even when the import evidence differs. Compare `IMPORTS` edges including
+`evidence[].import`, unresolved sites and diagnostics across the same endpoints used for review.
+
+```sh
+metalmark -graph -revision HEAD -include-unresolved
+metalmark -graph -revision INDEX -include-unresolved
+metalmark -graph -revision WORKTREE -include-unresolved
+metalmark -graph -base HEAD -patch ./proposal.patch -include-unresolved
+```
+
+Plain `-graph` reads from disk without Git. Use `-revision` for a Git tree, staged files (`INDEX`) or the working tree
+(`WORKTREE`). For a patch, omit `-revision` and use a Git revision as the base (default `HEAD`).
+Verify `snapshot.repository` and the requested revision or patch. Check `tree` for history or `baseTree` for patches.
+The selected config must exist in each snapshot. Historical analysis uses the current compiler and locally installed dependencies.
+
+### Investigate circular dependencies
 
 ```sh
 metalmark -cycles
