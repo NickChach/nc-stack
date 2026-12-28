@@ -2,13 +2,13 @@
 name: metalmark
 description:
     Proactively use Metalmark to trace TypeScript dependencies, assess change impact, prioritise test files for symbols or Git changes,
-    investigate unresolved imports and calls, compare Git snapshots, simulate refactors in memory and review patches.
-    Trace Vue 3 template dependencies in projects configured with @vue/content-mapper.
+    trace nested functions and callbacks, investigate unresolved imports and calls, compare Git snapshots, simulate refactors in memory and
+    review patches. Trace Vue 3 template dependencies in projects configured with @vue/content-mapper.
 ---
 
 # Metalmark
 
-This skill targets **Metalmark v0.6.1**. The CLI uses the TypeScript compiler to produce local JSON reports.
+This skill targets **Metalmark v0.7.0**. The CLI uses the TypeScript compiler to produce local JSON reports.
 
 Use Metalmark to inform implementation decisions, reduce unnecessary source exploration and verify assumptions before editing code.
 Permission to analyse code does not grant permission to modify it.
@@ -35,7 +35,7 @@ test -x ./node_modules/.bin/metalmark
 command -v metalmark
 ```
 
-Metalmark v0.6.1 requires Linux, Node.js `>=26.15.1 <27` and npm optional dependencies for the native TypeScript compiler. Git comparisons
+Metalmark v0.7.0 requires Linux, Node.js `>=26.15.1 <27` and npm optional dependencies for the native TypeScript compiler. Git comparisons
 also require Git and a repository with at least one commit.
 
 ```sh
@@ -53,16 +53,17 @@ temporary execution through npx. Only install persistently when explicitly reque
 | Global        | `metalmark`                     |
 | Temporary     | `npx metalmark@preview`         |
 
-The `preview` tag can move. Use `npx metalmark@0.6.1` when the exact release is required. If optional dependencies were omitted, retry with
-`npx --include=optional metalmark@0.6.1 -help` subject to the same permissions.
+The `preview` tag can move. Use `npx metalmark@0.7.0` when the exact release is required. If optional dependencies were omitted, retry with
+`npx --include=optional metalmark@0.7.0 -help` subject to the same permissions.
 
-For an explicitly requested installation of this release, use `npm install --save-dev metalmark@0.6.1` locally or
-`npm install --global metalmark@0.6.1` globally.
+For an explicitly requested installation of this release, use `npm install --save-dev metalmark@0.7.0` locally or
+`npm install --global metalmark@0.7.0` globally.
 
 Substitute the selected invocation for `metalmark` below. Check its help because preview releases can differ.
 
 ```sh
 metalmark -help
+metalmark -calls -help
 metalmark -graph -help
 metalmark -impact -help
 metalmark -tests -help
@@ -111,21 +112,21 @@ Repeat the flag on each authorised command that needs mapped sources. Otherwise 
 
 Check that the expected sources appear in `mappedFiles`. A type error can coexist with a successful transform. If startup fails, check
 `incompleteFiles` for affected sources. Follow `MISSING_SOURCE_MAPPING` to copied code that may have missing dependencies. Use original
-document paths and one-based UTF-16 locations. Metalmark can omit inferred types that rely on generated code. A mapped callee alone
-cannot establish a call.
+document paths and one-based UTF-16 locations. Metalmark can omit inferred types that rely on generated code. A mapped callee alone cannot
+establish a call.
 
 ### Trace Vue 3 template dependencies
 
-When the task depends on Vue 3 template analysis, check whether `@vue/content-mapper` is installed and registered in the selected
-TypeScript configuration. If either step is missing, explain which template dependencies the mapper can trace and ask for approval
-only for the missing steps. If it is installed but unregistered, ask only to configure it.
+When the task depends on Vue 3 template analysis, check whether `@vue/content-mapper` is installed and registered in the selected TypeScript
+configuration. If either step is missing, explain which template dependencies the mapper can trace and ask for approval only for the missing
+steps. If it is installed but unregistered, ask only to configure it.
 
 Obtain authorisation before installing packages or changing project configuration. Treat permission to run external code
 (`-run-external-code`) separately. If the user declines, continue with the available analysis and report any coverage gaps.
 
-For Vue 3 TypeScript components, the same opt-in also loads the registered `@vue/content-mapper` parser into Metalmark's process.
-Use the component's file ID from `-graph` to find its parents. Template relationships belong to the component file, even when a
-handler is defined in an external script.
+For Vue 3 TypeScript components, the same opt-in also loads the registered `@vue/content-mapper` parser into Metalmark's process. Use the
+component's file ID from `-graph` to find its parents. Template relationships belong to the component file, even when a handler is defined
+in an external script.
 
 ```sh
 # Which components directly render Card.vue? Substitute its exact graph ID.
@@ -135,8 +136,8 @@ metalmark -impact -project ./tsconfig.app.json -run-external-code \
 
 - An import alone creates no `RENDERS` edge. Check the opening tag at the reported location.
 - For handler changes, include both `REFERENCES` for `@click="save"` and `CALLS` for `@click="save()"`.
-- For prop or binding changes, start with unrestricted impact. A path from a parent component to an imported props type can cross
-  `RENDERS`, `READS` and `TYPE_DEPENDS_ON` through typed `defineProps`. Check `WRITES` for supported `v-model` bindings.
+- For prop or binding changes, start with unrestricted impact. A path from a parent component to an imported props type can cross `RENDERS`,
+  `READS` and `TYPE_DEPENDS_ON` through typed `defineProps`. Check `WRITES` for supported `v-model` bindings.
 - Review diagnostics alongside graph, impact and test results. Inspect unresolved `:is` choices (`VUE_DYNAMIC_COMPONENT`) and external
   templates (`VUE_UNSUPPORTED_TEMPLATE` at `src`) manually. Keep resolved dependencies and flag any remaining coverage gaps.
 
@@ -165,8 +166,12 @@ An example symbol ID:
 function:src/user.ts#getUser
 ```
 
-Copy IDs exactly. Encoded paths, overloads and scopes affect identity. Separate scopes in a mapped document can produce
-`function:Card.vue#measure` and `function:Card.vue#measure#2`. Confirm the declaration location before choosing one.
+For nested functions and callbacks, search by file and qualified name. A nested function can have the ID
+`function:checkout.ts#checkout::calculate`. Look for `::<return>` on returned callables, `::<callback>` on inferred inline callbacks and
+`::<iife>` on immediately invoked functions. Copy IDs exactly and quote them in the shell. Check the declaration location when names repeat
+because reordering same-named scopes can change suffixes such as `#2`.
+
+Use scoped IDs for dependency queries. Function transformations still require top-level declarations.
 
 Use `inferredType` and `parameterSignatures` to understand existing contracts. A parameter type can be `null` if unresolved or if printing
 it would expose generated names.
@@ -280,8 +285,8 @@ tagged tables, and the modifiers `.concurrent`, `.sequential` and `.fails`. Each
 count.
 
 An import alone cannot qualify a file. Metalmark excludes `.skip` registrations and recognises inline `{ skip: true }` in Vitest and Node.
-For `node:test`, it recognises suite aliases and excludes skipped suites and subtests, including nonempty string skip reasons.
-Dynamic skip conditions can remain eligible. Global registrations, hooks and named test callbacks can be missed.
+For `node:test`, it recognises suite aliases and excludes skipped suites and subtests, including nonempty string skip reasons. Dynamic skip
+conditions can remain eligible. Global registrations, hooks and named test callbacks can be missed.
 
 The report is `advisory`. Metalmark does not execute tests. Run the relevant tests with the project's runner and include other tests when
 coverage is uncertain. An empty ranking cannot justify skipping tests.
@@ -380,8 +385,8 @@ An experiment can exit successfully while reporting new compiler errors.
 Inspect introduced diagnostics at the edited locations and resolved diagnostics at the baseline locations. Compare the affected consumers
 and graph changes before choosing a transformation. Experiments leave source files unchanged.
 
-Use `-include-graph` when you need to inspect the edited project's signatures, inferred types or dependency evidence.
-Compare the returned `graph` with a baseline from `-graph` even if `graphDelta` is empty.
+Use `-include-graph` when you need to inspect the edited project's signatures, inferred types or dependency evidence. Compare the returned
+`graph` with a baseline from `-graph` even if `graphDelta` is empty.
 
 ```sh
 metalmark -graph -include-unresolved
@@ -424,33 +429,57 @@ When an expected relationship is missing, request the additional evidence and ch
 metalmark -graph -include-unresolved
 ```
 
-Follow each relevant `unresolved` entry to its one-based source location. Columns count UTF-16 code units.
-Use `from` when present to identify the enclosing declaration. For `IMPORTS`, check `importKind` and any literal `specifier`.
+Follow each relevant `unresolved` entry to its one-based source location. Columns count UTF-16 code units. Use `from` when present to
+identify the enclosing declaration. For `IMPORTS`, check `importKind` and any literal `specifier`.
 
 - `computed-specifier` gives no destination. Trace the expression passed to dynamic import or a recognised CommonJS loader.
 - `relative-path` can leave an `IMPORTS` edge pointing to an unverified path. Check for a missing file or bundler asset.
 - `unresolved-module` means module lookup found no target. Check the selected config and installed dependencies.
 - `unknown-package` means external resolution yielded no usable package identity.
 
-Missing inline type imports such as `import("pkg").T` can appear as `type-only` without a file import edge.
-For chained calls, distinguish sites by their exclusive `endLine` and `endColumn`. An empty array cannot rule out runtime dependencies.
+Missing inline type imports such as `import("pkg").T` can appear as `type-only` without a file import edge. For chained calls, distinguish
+sites by their exclusive `endLine` and `endColumn`. An empty array cannot rule out runtime dependencies.
 
-For invocation-level evidence alone, use the calls report.
+### Trace calls and callbacks
+
+Use `-calls` to inspect individual invocations. Match `calls[].callerId` and `calleeId` to the symbol IDs and check the source location. A
+call inside a returned function can appear under both the returned function and its enclosing declaration. Multiple owners at one site do
+not imply multiple executions.
+
+Metalmark can follow stable aliases, destructured factory results and known tuple positions. For a private helper that invokes a callback,
+check whether all references are direct calls supplying the same stable function. Competing writes, different arguments or an exported
+helper can leave the target dynamic. Inspect the supplying call sites before inferring a target.
+
+To investigate missing edges, group sites by destination and keep the ones that need source review.
 
 ```sh
-metalmark -calls -include-unresolved
+metalmark -calls -include-unresolved | jq '{
+  diagnostics,
+  counts: (.unresolvedCalls | group_by(.destination) | map({destination: .[0].destination, sites: length})),
+  review: [.unresolvedCalls[] | select(.reason == "unsupported-scope" or
+    .destination == "project-local" or .destination == "dynamic" or .destination == "unknown")]
+}'
 ```
 
-The calls report's `unresolvedCalls` and the graph's unresolved `CALLS` records share these reasons.
+Read `reason` and `destination` independently in `unresolvedCalls` and unresolved graph entries with `kind: "CALLS"`, including snapshot and
+experiment graphs. With `no-local-target`, Metalmark visited the site without recording a local edge. With `unsupported-scope`, it skipped
+the scope, even if it could identify the callee.
 
-- `unsupported-scope` identifies invocation sites outside the resolver's supported scopes.
-- `no-local-target` identifies invocations without a resolved local target, including external and dynamic calls.
+- For `project-local`, follow `evidence.declaration` when available to find the local callable missing an edge.
+- For `dynamic`, trace the runtime choice. `evidence.signature` and `evidence.signatureCandidates` describe declared contracts. Even a
+  `project-local` signature origin cannot establish the runtime implementation or add a call edge.
+- For `unknown`, check diagnostics, lookup failures and missing source mappings.
+- For `standard-library`, `node-builtin` and `external-dependency`, inspect `evidence.basis`, `module` and `package` when present. A
+  signature's package can supply only the types. Count identified library calls separately from local edges.
+
+Avoid deriving a resolution rate from graph edge counts. The graph groups repeated calls and handles recognised CommonJS loaders as imports.
+The calls report retains those loader invocations. Both exclude `import()` from call analysis.
 
 ### Compare Git snapshots
 
-Use two graphs for import-only edits or files without declarations. A change from `"./user"` to `"./user.js"` can leave
-`-diff` with an empty `changes` array even when the import evidence differs. Compare `IMPORTS` edges including
-`evidence[].import`, unresolved sites and diagnostics across the same endpoints used for review.
+Use two graphs for import-only edits or files without declarations. A change from `"./user"` to `"./user.js"` can leave `-diff` with an
+empty `changes` array even when the import evidence differs. Compare `IMPORTS` edges including `evidence[].import`, unresolved sites and
+diagnostics across the same endpoints used for review.
 
 ```sh
 metalmark -graph -revision HEAD -include-unresolved
@@ -459,10 +488,10 @@ metalmark -graph -revision WORKTREE -include-unresolved
 metalmark -graph -base HEAD -patch ./proposal.patch -include-unresolved
 ```
 
-Plain `-graph` reads from disk without Git. Use `-revision` for a Git tree, staged files (`INDEX`) or the working tree
-(`WORKTREE`). For a patch, omit `-revision` and use a Git revision as the base (default `HEAD`).
-Verify `snapshot.repository` and the requested revision or patch. Check `tree` for history or `baseTree` for patches.
-The selected config must exist in each snapshot. Historical analysis uses the current compiler and locally installed dependencies.
+Plain `-graph` reads from disk without Git. Use `-revision` for a Git tree, staged files (`INDEX`) or the working tree (`WORKTREE`). For a
+patch, omit `-revision` and use a Git revision as the base (default `HEAD`). Verify `snapshot.repository` and the requested revision or
+patch. Check `tree` for history or `baseTree` for patches. The selected config must exist in each snapshot. Historical analysis uses the
+current compiler and locally installed dependencies.
 
 ### Investigate circular dependencies
 
@@ -505,8 +534,8 @@ pre-existing edits. Choose the review base explicitly for pull requests because 
 locally installed dependencies.
 
 With `-run-external-code`, both snapshots must match the local project's mapper registrations, including inherited options. Metalmark
-rejects path-based registrations and snapshots supplying their own `node_modules` files. With execution disabled, check the head
-diagnostics for `MAPPER_CONFIGURATION_CHANGED` before interpreting differences in coverage.
+rejects path-based registrations and snapshots supplying their own `node_modules` files. With execution disabled, check the head diagnostics
+for `MAPPER_CONFIGURATION_CHANGED` before interpreting differences in coverage.
 
 When Git comparison is unavailable, continue with symbol analysis, source inspection, typechecking and relevant tests.
 
