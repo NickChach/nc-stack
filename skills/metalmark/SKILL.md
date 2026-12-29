@@ -1,14 +1,12 @@
 ---
 name: metalmark
 description:
-    Proactively use Metalmark to trace TypeScript dependencies, assess change impact, prioritise test files for symbols or Git changes,
-    trace nested functions and callbacks, investigate unresolved imports and calls, compare Git snapshots, simulate refactors in memory and
-    review patches. Trace Vue 3 template dependencies in projects configured with @vue/content-mapper.
+    Use Metalmark proactively to trace TypeScript and Vue 3 dependencies, assess change impact, prioritise tests and simulate refactors.
 ---
 
 # Metalmark
 
-This skill targets **Metalmark v0.7.0**. The CLI uses the TypeScript compiler to produce local JSON reports.
+This skill targets **Metalmark v0.7.1**. The CLI uses the TypeScript compiler to produce local JSON reports.
 
 Use Metalmark to inform implementation decisions, reduce unnecessary source exploration and verify assumptions before editing code.
 Permission to analyse code does not grant permission to modify it.
@@ -35,7 +33,7 @@ test -x ./node_modules/.bin/metalmark
 command -v metalmark
 ```
 
-Metalmark v0.7.0 requires Linux, Node.js `>=26.15.1 <27` and npm optional dependencies for the native TypeScript compiler. Git comparisons
+Metalmark v0.7.1 requires Linux, Node.js `>=26.15.1 <27` and npm optional dependencies for the native TypeScript compiler. Git comparisons
 also require Git and a repository with at least one commit.
 
 ```sh
@@ -53,11 +51,11 @@ temporary execution through npx. Only install persistently when explicitly reque
 | Global        | `metalmark`                     |
 | Temporary     | `npx metalmark@preview`         |
 
-The `preview` tag can move. Use `npx metalmark@0.7.0` when the exact release is required. If optional dependencies were omitted, retry with
-`npx --include=optional metalmark@0.7.0 -help` subject to the same permissions.
+The `preview` tag can move. Use `npx metalmark@0.7.1` when the exact release is required. If optional dependencies were omitted, retry with
+`npx --include=optional metalmark@0.7.1 -help` subject to the same permissions.
 
-For an explicitly requested installation of this release, use `npm install --save-dev metalmark@0.7.0` locally or
-`npm install --global metalmark@0.7.0` globally.
+For an explicitly requested installation of this release, use `npm install --save-dev metalmark@0.7.1` locally or
+`npm install --global metalmark@0.7.1` globally.
 
 Substitute the selected invocation for `metalmark` below. Check its help because preview releases can differ.
 
@@ -393,7 +391,8 @@ metalmark -graph -include-unresolved
 metalmark -experiment -symbol "$symbol" -parameters 'id: string, active: boolean' -include-graph -include-unresolved
 ```
 
-In experiments, `-include-unresolved` requires `-include-graph` and adds `graph.unresolved`. Omit both flags for a compact report.
+In experiments, `-include-unresolved` requires `-include-graph` and adds `graph.unresolved` and `graph.callImplementations`. Compare the
+implementation candidates with the baseline separately. A change in candidates alone can leave `graphDelta` empty.
 
 ## Explore dependencies
 
@@ -446,9 +445,11 @@ Use `-calls` to inspect individual invocations. Match `calls[].callerId` and `ca
 call inside a returned function can appear under both the returned function and its enclosing declaration. Multiple owners at one site do
 not imply multiple executions.
 
-Metalmark can follow stable aliases, destructured factory results and known tuple positions. For a private helper that invokes a callback,
-check whether all references are direct calls supplying the same stable function. Competing writes, different arguments or an exported
-helper can leave the target dynamic. Inspect the supplying call sites before inferring a target.
+Metalmark can follow stable aliases, destructured factory results and known tuple positions. For an indexed constructor alias such as
+`const Decoder = TextDecoder`, `new Decoder()` keeps a `CALLS` edge to `Decoder`. Check `calls[].globalConstructor` or the edge's
+`evidence[].globalConstructor` for the underlying global, basis and destination. This evidence is available without `-include-unresolved`.
+For calls without a local edge, check `evidence.global` for a global binding and `evidence.wellKnownSymbol` for a key such as `iterator`. A
+known key alone cannot identify the receiver's implementation.
 
 To investigate missing edges, group sites by destination and keep the ones that need source review.
 
@@ -474,6 +475,31 @@ the scope, even if it could identify the callee.
 
 Avoid deriving a resolution rate from graph edge counts. The graph groups repeated calls and handles recognised CommonJS loaders as imports.
 The calls report retains those loader invocations. Both exclude `import()` from call analysis.
+
+### Trace possible implementations
+
+For indirect calls, inspect `callImplementations` in `-calls` or `-graph` with `-include-unresolved`. Check even when a `CALLS` edge already
+identifies a variable. The function stored in it can vary. Match the file and full invocation range, including the exclusive end. Graph
+records also identify the caller with `from`.
+
+```sh
+# Find sites where this declaration is a possible implementation
+metalmark -graph -include-unresolved | jq --arg id "$symbol" '{
+  diagnostics,
+  sites: [.callImplementations[] | select(any(.candidates[]; .id == $id))]
+}'
+```
+
+Follow `basis` back to the supplying arguments, branches or return values. Inspect each candidate's declaration location. Inline suppliers
+can have `::<supplier>` IDs. Read `resolution` alongside `exhaustive` and any `limitations`.
+
+- `resolved` identifies one implementation and `alternatives` identifies a complete set within the supported static flows. Neither
+  establishes which code ran.
+- `partial` leaves other possibilities open. An exported helper may have just one known callback and additional callers outside the project.
+- `unknown` establishes no local implementation. A missing record also gives no assurance of coverage.
+
+Report possible implementations separately from confirmed edges. Candidates add no edges for impact, cycles or test selection. When changing
+a candidate, inspect the matching call sites and consider tests for their callers as well.
 
 ### Compare Git snapshots
 
